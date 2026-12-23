@@ -14,7 +14,7 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body { font-family: Tahoma, Arial, sans-serif; background: #f5f7fa; padding: 12px;
-         max-width: 900px; margin: 0 auto; padding-bottom: 90px; }
+         max-width: 900px; margin: 0 auto; padding-bottom: 100px; }
   h1 { font-size: 18px; color: #2e7d32; margin-bottom: 8px; }
   h2 { font-size: 15px; color: #2e7d32; margin: 14px 0 6px; font-weight: 600; }
   #status { padding: 8px; text-align: center; border-radius: 6px; font-size: 13px;
@@ -52,9 +52,10 @@
   .fert-comp { font-size: 11px; color: #666; }
   .fert-custom-badge { background: #e1bee7; color: #6a1b9a;
     padding: 1px 6px; border-radius: 4px; font-size: 10px; margin-left: 4px; }
-  .fert-delete-btn { background: #ffebee; color: #c62828; border: none;
-    padding: 6px 8px; border-radius: 4px; font-size: 14px;
-    cursor: pointer; margin-left: auto; flex-shrink: 0; }
+  .fert-btn { border: none; padding: 6px 8px; border-radius: 4px; font-size: 14px;
+    cursor: pointer; flex-shrink: 0; }
+  .fert-edit-btn { background: #e3f2fd; color: #1565c0; }
+  .fert-delete-btn { background: #ffebee; color: #c62828; }
   .result-row { display: flex; justify-content: space-between; padding: 6px 0;
                 border-bottom: 1px dashed #eee; font-size: 13px; }
   .grams { font-weight: 700; color: #2e7d32; }
@@ -65,6 +66,11 @@
   .info { font-size: 11px; color: #666; margin-top: 4px; }
   .ec-display { background: #e8f5e9; padding: 8px 12px; border-radius: 6px;
                 font-size: 13px; margin: 8px 0; font-weight: 600; }
+  .dilution-box { background: #e3f2fd; padding: 10px; border-radius: 6px;
+                  margin: 10px 0; border-right: 3px solid #1565c0; }
+  .dilution-title { font-weight: 700; color: #1565c0; font-size: 13px;
+                    margin-bottom: 6px; }
+  .dilution-row { font-size: 12px; padding: 2px 0; color: #0d47a1; }
   .footer { position: fixed; bottom: 0; left: 0; right: 0; background: white;
             box-shadow: 0 -2px 8px rgba(0,0,0,0.1); padding: 10px;
             max-width: 900px; margin: 0 auto; }
@@ -75,7 +81,7 @@
            border-radius: 6px; font-size: 13px; z-index: 3000;
            box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
 
-  /* نافذة إضافة سماد */
+  /* نافذة إضافة/تعديل سماد */
   .modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0;
            background: rgba(0,0,0,0.5); z-index: 2000;
            display: flex; align-items: flex-end; }
@@ -93,6 +99,8 @@
   .form-row label { font-size: 12px; color: #555; display: block; margin-bottom: 3px; }
   .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
   .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  textarea { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px;
+             font-family: monospace; font-size: 11px; resize: vertical; }
 </style>
 </head>
 <body>
@@ -124,6 +132,13 @@
     <button class="sec" onclick="setFactor(200)">200×</button>
     <button class="sec" onclick="setFactor(250)">250×</button>
   </div>
+  <div class="row" style="margin-top:10px">
+    <div>
+      <label>💧 EC ماء الصنبور (mS/cm)</label>
+      <input type="number" id="waterEC" value="0" step="0.1" min="0" max="3" inputmode="decimal">
+      <div class="info">اتركه 0 إذا كنت تستخدم ماء مقطراً</div>
+    </div>
+  </div>
 </div>
 
 <div class="card">
@@ -148,7 +163,7 @@
 <div class="card">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
     <h2 style="margin:0">5. اختر الأسمدة <span id="selectedCount" style="color:#666;font-weight:normal">(0)</span></h2>
-    <button class="sec" style="padding:6px 10px;font-size:12px" onclick="openAddFertilizer()">➕ إضافة</button>
+    <button class="sec" style="padding:6px 10px;font-size:12px" onclick="openAddFertilizer(null)">➕ إضافة</button>
   </div>
   <div id="fertList"></div>
 </div>
@@ -156,7 +171,10 @@
 <div class="card hidden" id="resultCard">
   <h2>6. النتيجة</h2>
   <div id="resultBody"></div>
-  <button class="full" style="margin-top:10px" onclick="saveRecipe()">💾 احفظ الوصفة</button>
+  <div style="display:flex;gap:8px;margin-top:10px">
+    <button style="flex:1" onclick="saveRecipe()">💾 احفظ</button>
+    <button class="sec" style="flex:1" onclick="shareResult()">📤 مشاركة</button>
+  </div>
 </div>
 
 <div class="card hidden" id="recipesCard">
@@ -164,11 +182,37 @@
   <div id="recipesList"></div>
 </div>
 
-<!-- ═══ نافذة إضافة سماد جديد ═══ -->
+<div class="card">
+  <div style="cursor:pointer;padding:6px 0;font-weight:600;color:#2e7d32"
+       onclick="toggleBackup()">
+    <span id="backupIcon">▸</span> 8. نسخ احتياطي واستعادة
+  </div>
+  <div id="backupContent" class="hidden" style="padding-top:6px">
+    <div class="info">صدّر بياناتك (الأسمدة المخصصة + الوصفات) لحفظها، أو استوردها من ملف نصي.</div>
+    <div style="margin-top:10px">
+      <button class="sec full" onclick="exportBackup()">📤 تصدير البيانات</button>
+    </div>
+    <div id="exportArea" class="hidden" style="margin-top:10px">
+      <label>انسخ هذا النص واحفظه في مكان آمن:</label>
+      <textarea id="exportText" rows="5" readonly></textarea>
+      <button class="sec full" style="margin-top:6px" onclick="copyExport()">📋 نسخ</button>
+    </div>
+    <div style="margin-top:8px">
+      <button class="sec full" onclick="showImportArea()">📥 استيراد البيانات</button>
+    </div>
+    <div id="importArea" class="hidden" style="margin-top:10px">
+      <label>الصق نص النسخة الاحتياطية هنا:</label>
+      <textarea id="importText" rows="5"></textarea>
+      <button class="sec full" style="margin-top:6px" onclick="doImport()">📥 استيراد</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة إضافة/تعديل سماد -->
 <div id="addFertilizerModal" class="modal hidden">
   <div class="modal-content">
     <div class="modal-header">
-      <div class="modal-title">➕ إضافة سماد جديد</div>
+      <div class="modal-title" id="modalTitle">➕ إضافة سماد جديد</div>
       <button class="modal-close" onclick="closeAddFertilizer()">✕</button>
     </div>
 
@@ -176,12 +220,10 @@
       <label>اسم السماد *</label>
       <input type="text" id="newFertName" placeholder="مثال: سماد NPK 12-12-17">
     </div>
-
     <div class="form-row">
       <label>الصيغة / NPK على الملصق</label>
       <input type="text" id="newFertFormula" placeholder="12-12-17 أو Ca(NO₃)₂">
     </div>
-
     <div class="form-row">
       <label>الجزء الذي يذوب فيه</label>
       <select id="newFertPart">
@@ -190,7 +232,6 @@
         <option value="BOTH">A و B (نادر)</option>
       </select>
     </div>
-
     <div class="form-row">
       <label style="font-weight:600;color:#2e7d32">العناصر الكبرى (%)</label>
       <div class="form-grid">
@@ -213,7 +254,6 @@
         <div></div>
       </div>
     </div>
-
     <div class="form-row">
       <label style="font-weight:600;color:#2e7d32">العناصر الصغرى (%)</label>
       <div class="form-grid">
@@ -231,13 +271,11 @@
           <input type="number" id="newFertMo" step="0.01" inputmode="decimal" placeholder="0"></div>
       </div>
     </div>
-
     <div class="form-row">
       <label>الذوبانية في الماء (g/L عند 20°C)</label>
       <input type="number" id="newFertSol" step="10" inputmode="numeric" placeholder="200">
       <div class="info">اتركه فارغاً لاستخدام 200 g/L افتراضياً</div>
     </div>
-
     <div class="form-row">
       <label>هل يحتوي على يوريا؟</label>
       <select id="newFertUrea">
@@ -245,9 +283,8 @@
         <option value="true">نعم — ⚠ غير مستحسن</option>
       </select>
     </div>
-
     <div style="display:flex;gap:8px;margin-top:12px">
-      <button style="flex:1" onclick="saveNewFertilizer()">💾 حفظ السماد</button>
+      <button style="flex:1" onclick="saveNewFertilizer()">💾 حفظ</button>
       <button class="sec" style="flex:1" onclick="closeAddFertilizer()">إلغاء</button>
     </div>
   </div>
@@ -264,11 +301,7 @@ window.onerror = function(msg, url, line) {
   return false;
 };
 
-/* ═══════════════════════════════════════════════════════════════
-   قاعدة الأسمدة — محدثة (بعد حذف اليوريا/الكلوريد)
-   ═══════════════════════════════════════════════════════════════ */
 var FERTILIZERS = [
-  // ── الجزء A ──
   { id:1,  name:"نترات الكالسيوم", N:15.5, Ca:19, sol:1200, part:"A", type:"SINGLE" },
   { id:2,  name:"Fe-DTPA 11%", Fe:11, sol:100, part:"A", type:"CHELATE" },
   { id:3,  name:"Fe-EDTA 13%", Fe:13, sol:100, part:"A", type:"CHELATE" },
@@ -280,16 +313,12 @@ var FERTILIZERS = [
   { id:9,  name:"موليبدات الصوديوم", Mo:39.6, sol:560, part:"A", type:"SINGLE" },
   { id:10, name:"ميكرو ميكس", Fe:6, Mn:3, Zn:3, B:1, Cu:0.5, Mo:0.1,
     sol:100, part:"A", type:"MICRO_MIX" },
-
-  // ── الجزء B: أحادية ──
   { id:11, name:"نترات البوتاسيوم", N:13, K2O:46, sol:320, part:"B", type:"SINGLE" },
   { id:12, name:"كبريتات البوتاسيوم", K2O:50, S:18, sol:111, part:"B", type:"SINGLE" },
   { id:13, name:"أحادي فوسفات البوتاسيوم MKP", P2O5:52, K2O:34, sol:226, part:"B", type:"SINGLE" },
   { id:14, name:"فوسفات أحادي الأمونيوم MAP", N:12, P2O5:61, sol:370, part:"B", type:"SINGLE" },
   { id:15, name:"كبريتات المغنيسيوم", Mg:9.8, S:13, sol:710, part:"B", type:"SINGLE" },
   { id:16, name:"نترات المغنيسيوم", N:10.5, Mg:9, sol:710, part:"B", type:"SINGLE" },
-
-  // ── الجزء B: NPK مركّبة (خالية من اليوريا/الكلوريد) ──
   { id:17, name:"Masterblend 4-18-38", N:4, P2O5:18, K2O:38, Mg:0.5, S:2,
     sol:450, part:"B", type:"NPK_COMPOUND" },
   { id:18, name:"NPK 12-12-17 + TE", N:12, P2O5:12, K2O:17, Mg:2,
@@ -302,9 +331,6 @@ var FERTILIZERS = [
     type:"NPK_COMPOUND" }
 ];
 
-/* ═══════════════════════════════════════════════════════════════
-   مكتبة النباتات — موسعة (14 نبات)
-   ═══════════════════════════════════════════════════════════════ */
 var PLANTS = [
   { id:1, emoji:"🥬", name:"خس", ec:"1.2-1.8 mS/cm", note:"الأكثر تسامحاً",
     t:{N:150,P:50,K:210,Ca:150,Mg:50,S:65,Fe:3,Mn:0.5,Zn:0.3,B:0.3,Cu:0.05,Mo:0.05} },
@@ -343,12 +369,11 @@ var state = {
   targets: Object.assign({}, PLANTS[0].t),
   selectedIds: {},
   result: null,
-  targetsOpen: false
+  targetsOpen: false,
+  backupOpen: false,
+  editingFertId: null
 };
 
-/* ═══════════════════════════════════════════════════════════════
-   دوال مساعدة
-   ═══════════════════════════════════════════════════════════════ */
 function pct(f, el) {
   if (el === "P") return (f.P2O5 || 0) * 0.4364;
   if (el === "K") return (f.K2O || 0) * 0.8301;
@@ -367,9 +392,6 @@ function selectedCount() {
   return c;
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   المحرك الحسابي
-   ═══════════════════════════════════════════════════════════════ */
 function calculateSolution(targets, volumeL, factor, selected) {
   var remaining = {}, achieved = {};
   ELEMENTS.forEach(function(e) { remaining[e] = targets[e] || 0; achieved[e] = 0; });
@@ -437,9 +459,6 @@ function calculateSolution(targets, volumeL, factor, selected) {
   };
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   الرندر
-   ═══════════════════════════════════════════════════════════════ */
 function renderPlants() {
   var c = document.getElementById("plantsList");
   c.innerHTML = "";
@@ -504,7 +523,6 @@ function renderFertilizers() {
 
   ["A","B","BOTH"].forEach(function(part) {
     if (groups[part].length === 0) return;
-
     var h = document.createElement("div");
     h.style.cssText = "font-size:12px;color:#666;margin:10px 0 4px;font-weight:600";
     h.textContent = pn[part];
@@ -545,12 +563,20 @@ function renderFertilizers() {
       lb.appendChild(inp); lb.appendChild(info);
 
       if (f.isCustom) {
+        var edit = document.createElement("button");
+        edit.className = "fert-btn fert-edit-btn";
+        edit.textContent = "✏️";
+        edit.onclick = function(e) {
+          e.preventDefault(); e.stopPropagation();
+          openAddFertilizer(f.id);
+        };
+        lb.appendChild(edit);
+
         var del = document.createElement("button");
-        del.className = "fert-delete-btn";
+        del.className = "fert-btn fert-delete-btn";
         del.textContent = "🗑";
         del.onclick = function(e) {
-          e.preventDefault();
-          e.stopPropagation();
+          e.preventDefault(); e.stopPropagation();
           deleteCustomFertilizer(f.id);
         };
         lb.appendChild(del);
@@ -565,9 +591,34 @@ function renderFertilizers() {
 
 function renderResult(r) {
   var b = document.getElementById("resultBody");
-  var h = '<div class="ec-display">🧪 ' + r.volumeL + ' لتر • ' + r.factor +
-    '×<br>📊 EC تقديري: ' + r.ec.toFixed(2) + ' mS/cm</div>';
+  var h = "";
 
+  // EC مع مراعاة ماء الصنبور
+  var waterEC = getNum(document.getElementById("waterEC").value, 0);
+  var totalEC = r.ec + waterEC;
+  h += '<div class="ec-display">🧪 ' + r.volumeL + ' لتر • ' + r.factor + '×<br>';
+  if (waterEC > 0) {
+    h += '📊 EC الأسمدة: ' + r.ec.toFixed(2) + ' • EC الماء: ' + waterEC.toFixed(2) +
+         '<br><strong>EC الكلي المتوقع: ' + totalEC.toFixed(2) + ' mS/cm</strong>';
+  } else {
+    h += '📊 EC تقديري: ' + r.ec.toFixed(2) + ' mS/cm';
+  }
+  h += '</div>';
+
+  // ═══ حاسبة التخفيف ═══
+  var mlPerLiter = 1000 / r.factor;
+  h += '<div class="dilution-box">';
+  h += '<div class="dilution-title">💧 للتخفيف (محلول عمل)</div>';
+  h += '<div class="dilution-row">• لكل 1 لتر ماء: <b>' + mlPerLiter.toFixed(2) +
+       ' مل من A</b> + <b>' + mlPerLiter.toFixed(2) + ' مل من B</b></div>';
+  h += '<div class="dilution-row">• لكل 10 لتر ماء: <b>' +
+       (mlPerLiter * 10).toFixed(1) + ' مل من A</b> + <b>' +
+       (mlPerLiter * 10).toFixed(1) + ' مل من B</b></div>';
+  h += '<div class="dilution-row" style="color:#666;margin-top:4px">' +
+       'أضف A أولاً وحرّك جيداً، ثم أضف B</div>';
+  h += '</div>';
+
+  // الجزء A
   h += '<h3 style="font-size:14px;color:#1565c0;margin:10px 0 4px">🧪 الجزء A</h3>';
   if (r.partA.length === 0) h += '<div style="color:#999;font-size:12px">— لا شيء —</div>';
   else r.partA.forEach(function(d) {
@@ -575,6 +626,7 @@ function renderResult(r) {
       (d.overSol ? " over" : "") + '">' + d.grams.toFixed(2) + ' غ</span></div>';
   });
 
+  // الجزء B
   h += '<h3 style="font-size:14px;color:#e65100;margin:12px 0 4px">🧪 الجزء B</h3>';
   if (r.partB.length === 0) h += '<div style="color:#999;font-size:12px">— لا شيء —</div>';
   else r.partB.forEach(function(d) {
@@ -582,9 +634,13 @@ function renderResult(r) {
       (d.overSol ? " over" : "") + '">' + d.grams.toFixed(2) + ' غ</span></div>';
   });
 
-  if (r.warnings.length > 0) {
+  // تحذيرات
+  var allWarnings = r.warnings.slice();
+  if (waterEC > 0.8) allWarnings.push("⚠ ماء الصنبور عالي الملوحة (EC " +
+    waterEC.toFixed(2) + ") — قد يسبب مشاكل. استخدم ماءً منقّى أو مقطراً.");
+  if (allWarnings.length > 0) {
     h += '<h3 style="font-size:14px;color:#c62828;margin:12px 0 4px">⚠ تحذيرات</h3>';
-    r.warnings.forEach(function(w) { h += '<div class="warn">' + w + '</div>'; });
+    allWarnings.forEach(function(w) { h += '<div class="warn">' + w + '</div>'; });
   }
 
   b.innerHTML = h;
@@ -592,15 +648,18 @@ function renderResult(r) {
   document.getElementById("resultCard").scrollIntoView({ behavior: "smooth" });
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   الإجراءات
-   ═══════════════════════════════════════════════════════════════ */
 function setFactor(v) { document.getElementById("factor").value = v; }
 
 function toggleTargets() {
   state.targetsOpen = !state.targetsOpen;
   document.getElementById("targetsContent").classList.toggle("hidden", !state.targetsOpen);
   document.getElementById("toggleIcon").textContent = state.targetsOpen ? "▾" : "▸";
+}
+
+function toggleBackup() {
+  state.backupOpen = !state.backupOpen;
+  document.getElementById("backupContent").classList.toggle("hidden", !state.backupOpen);
+  document.getElementById("backupIcon").textContent = state.backupOpen ? "▾" : "▸";
 }
 
 function loadClassic() {
@@ -637,9 +696,154 @@ function calculate() {
   renderResult(r);
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   إضافة / حذف الأسمدة المخصصة
-   ═══════════════════════════════════════════════════════════════ */
+/* ═══════════ مشاركة النتيجة ═══════════ */
+function shareResult() {
+  if (!state.result) return;
+  var r = state.result;
+  var pn = "";
+  PLANTS.forEach(function(p) { if (p.id === state.plantId) pn = p.name; });
+
+  var lines = [];
+  lines.push("🌱 وصفة HydroNutri — " + pn);
+  lines.push("حجم المركز: " + r.volumeL + " لتر • التركيز: " + r.factor + "×");
+  lines.push("");
+  lines.push("🧪 الجزء A:");
+  r.partA.forEach(function(d) {
+    lines.push("• " + d.f.name + ": " + d.grams.toFixed(2) + " غ");
+  });
+  if (r.partA.length === 0) lines.push("— لا شيء —");
+  lines.push("");
+  lines.push("🧪 الجزء B:");
+  r.partB.forEach(function(d) {
+    lines.push("• " + d.f.name + ": " + d.grams.toFixed(2) + " غ");
+  });
+  if (r.partB.length === 0) lines.push("— لا شيء —");
+  lines.push("");
+  lines.push("💧 للتخفيف: " + (1000 / r.factor).toFixed(2) +
+             " مل من A + " + (1000 / r.factor).toFixed(2) +
+             " مل من B لكل 1 لتر ماء");
+
+  var waterEC = getNum(document.getElementById("waterEC").value, 0);
+  lines.push("📊 EC: " + (r.ec + waterEC).toFixed(2) + " mS/cm");
+
+  if (r.warnings.length > 0) {
+    lines.push("");
+    lines.push("⚠ تحذيرات:");
+    r.warnings.forEach(function(w) { lines.push("• " + w); });
+  }
+
+  var text = lines.join("\n");
+
+  if (navigator.share) {
+    navigator.share({ title: "وصفة HydroNutri", text: text })
+      .catch(function(err) {
+        if (err.name !== "AbortError") copyText(text);
+      });
+  } else {
+    copyText(text);
+  }
+}
+
+function copyText(text) {
+  var ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.left = "-9999px";
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand("copy");
+    toast("📋 تم نسخ الوصفة — الصقها في أي مكان");
+  } catch (e) {
+    toast("فشل النسخ");
+  }
+  document.body.removeChild(ta);
+}
+
+/* ═══════════ التصدير والاستيراد ═══════════ */
+function exportBackup() {
+  var custom = FERTILIZERS.filter(function(f) { return f.isCustom; });
+  var recipes = [];
+  try { recipes = JSON.parse(localStorage.getItem("hydronutri_recipes") || "[]"); } catch (e) {}
+  var backup = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    customFertilizers: custom,
+    recipes: recipes
+  };
+  var text = JSON.stringify(backup);
+  document.getElementById("exportText").value = text;
+  document.getElementById("exportArea").classList.remove("hidden");
+  document.getElementById("exportArea").scrollIntoView({ behavior: "smooth" });
+  toast("📤 انسخ النص واحفظه");
+}
+
+function copyExport() {
+  var ta = document.getElementById("exportText");
+  ta.select();
+  try {
+    document.execCommand("copy");
+    toast("📋 تم النسخ");
+  } catch (e) { toast("فشل النسخ"); }
+}
+
+function showImportArea() {
+  document.getElementById("importArea").classList.remove("hidden");
+  document.getElementById("importText").focus();
+}
+
+function doImport() {
+  var text = document.getElementById("importText").value.trim();
+  if (!text) { toast("الصق النص أولاً"); return; }
+
+  try {
+    var data = JSON.parse(text);
+    if (!data.customFertilizers && !data.recipes) {
+      toast("الملف غير صالح");
+      return;
+    }
+
+    var importedFerts = 0, importedRecipes = 0;
+
+    // استيراد الأسمدة المخصصة
+    if (data.customFertilizers && data.customFertilizers.length > 0) {
+      data.customFertilizers.forEach(function(f) {
+        var exists = FERTILIZERS.some(function(x) { return x.id === f.id; });
+        if (!exists) {
+          FERTILIZERS.push(f);
+          importedFerts++;
+        }
+      });
+      saveCustomFertilizers();
+      renderFertilizers();
+    }
+
+    // استيراد الوصفات
+    if (data.recipes && data.recipes.length > 0) {
+      var existingRecipes = [];
+      try { existingRecipes = JSON.parse(localStorage.getItem("hydronutri_recipes") || "[]"); } catch (e) {}
+      var existingIds = {};
+      existingRecipes.forEach(function(r) { existingIds[r.id] = true; });
+
+      data.recipes.forEach(function(r) {
+        if (!existingIds[r.id]) {
+          existingRecipes.unshift(r);
+          importedRecipes++;
+        }
+      });
+
+      localStorage.setItem("hydronutri_recipes", JSON.stringify(existingRecipes));
+      renderRecipes();
+    }
+
+    document.getElementById("importText").value = "";
+    toast("✅ تم استيراد: " + importedFerts + " سماد و " + importedRecipes + " وصفة");
+  } catch (e) {
+    toast("خطأ في الاستيراد: " + e.message);
+  }
+}
+
+/* ═══════════ الأسمدة المخصصة ═══════════ */
 function loadCustomFertilizers() {
   try {
     var custom = JSON.parse(localStorage.getItem("hydronutri_custom_fertilizers") || "[]");
@@ -657,14 +861,47 @@ function saveCustomFertilizers() {
   } catch (e) { toast("فشل حفظ السماد"); }
 }
 
-function openAddFertilizer() {
+function openAddFertilizer(editId) {
+  state.editingFertId = editId;
   document.getElementById("addFertilizerModal").classList.remove("hidden");
-  ["Name","Formula","N","P2O5","K2O","Ca","Mg","S","Fe","Mn","Zn","B","Cu","Mo","Sol"]
-    .forEach(function(id) {
-      document.getElementById("newFert" + id).value = "";
-    });
-  document.getElementById("newFertPart").value = "B";
-  document.getElementById("newFertUrea").value = "false";
+
+  if (editId) {
+    // وضع التعديل
+    var f = null;
+    for (var i = 0; i < FERTILIZERS.length; i++) {
+      if (FERTILIZERS[i].id === editId) { f = FERTILIZERS[i]; break; }
+    }
+    if (!f) { closeAddFertilizer(); return; }
+
+    document.getElementById("modalTitle").textContent = "✏️ تعديل السماد";
+    document.getElementById("newFertName").value = f.name || "";
+    document.getElementById("newFertFormula").value = f.formula || "";
+    document.getElementById("newFertPart").value = f.part || "B";
+    document.getElementById("newFertN").value = f.N || "";
+    document.getElementById("newFertP2O5").value = f.P2O5 || "";
+    document.getElementById("newFertK2O").value = f.K2O || "";
+    document.getElementById("newFertCa").value = f.Ca || "";
+    document.getElementById("newFertMg").value = f.Mg || "";
+    document.getElementById("newFertS").value = f.S || "";
+    document.getElementById("newFertFe").value = f.Fe || "";
+    document.getElementById("newFertMn").value = f.Mn || "";
+    document.getElementById("newFertZn").value = f.Zn || "";
+    document.getElementById("newFertB").value = f.B || "";
+    document.getElementById("newFertCu").value = f.Cu || "";
+    document.getElementById("newFertMo").value = f.Mo || "";
+    document.getElementById("newFertSol").value = f.sol || 200;
+    document.getElementById("newFertUrea").value = f.urea ? "true" : "false";
+  } else {
+    // وضع الإضافة
+    document.getElementById("modalTitle").textContent = "➕ إضافة سماد جديد";
+    ["Name","Formula","N","P2O5","K2O","Ca","Mg","S","Fe","Mn","Zn","B","Cu","Mo","Sol"]
+      .forEach(function(id) {
+        document.getElementById("newFert" + id).value = "";
+      });
+    document.getElementById("newFertPart").value = "B";
+    document.getElementById("newFertUrea").value = "false";
+  }
+
   setTimeout(function() {
     document.getElementById("newFertName").focus();
   }, 100);
@@ -672,6 +909,7 @@ function openAddFertilizer() {
 
 function closeAddFertilizer() {
   document.getElementById("addFertilizerModal").classList.add("hidden");
+  state.editingFertId = null;
 }
 
 function saveNewFertilizer() {
@@ -693,11 +931,7 @@ function saveNewFertilizer() {
     return;
   }
 
-  var maxId = 0;
-  FERTILIZERS.forEach(function(f) { if (f.id > maxId) maxId = f.id; });
-
-  var newFert = {
-    id: maxId + 1,
+  var fertData = {
     name: name,
     formula: document.getElementById("newFertFormula").value.trim(),
     N: n, P2O5: p2o5, K2O: k2o,
@@ -710,11 +944,30 @@ function saveNewFertilizer() {
     isCustom: true
   };
 
-  FERTILIZERS.push(newFert);
-  saveCustomFertilizers();
-  renderFertilizers();
-  closeAddFertilizer();
-  toast("✅ تم إضافة السماد");
+  if (state.editingFertId) {
+    // تعديل موجود
+    for (var i = 0; i < FERTILIZERS.length; i++) {
+      if (FERTILIZERS[i].id === state.editingFertId) {
+        fertData.id = state.editingFertId;
+        FERTILIZERS[i] = fertData;
+        break;
+      }
+    }
+    saveCustomFertilizers();
+    renderFertilizers();
+    closeAddFertilizer();
+    toast("✅ تم تعديل السماد");
+  } else {
+    // إضافة جديد
+    var maxId = 0;
+    FERTILIZERS.forEach(function(f) { if (f.id > maxId) maxId = f.id; });
+    fertData.id = maxId + 1;
+    FERTILIZERS.push(fertData);
+    saveCustomFertilizers();
+    renderFertilizers();
+    closeAddFertilizer();
+    toast("✅ تم إضافة السماد");
+  }
 }
 
 function deleteCustomFertilizer(id) {
@@ -726,9 +979,7 @@ function deleteCustomFertilizer(id) {
   toast("تم الحذف");
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   حفظ الوصفات
-   ═══════════════════════════════════════════════════════════════ */
+/* ═══════════ الوصفات ═══════════ */
 function saveRecipe() {
   if (!state.result) return;
   var name = prompt("اسم الوصفة:", "وصفة " + state.result.volumeL + "L × " + state.result.factor + "×");
@@ -793,9 +1044,6 @@ function deleteRecipe(id) {
   } catch (e) {}
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   Toast
-   ═══════════════════════════════════════════════════════════════ */
 function toast(msg) {
   var el = document.createElement("div");
   el.className = "toast";
@@ -804,9 +1052,6 @@ function toast(msg) {
   setTimeout(function() { el.remove(); }, 2500);
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   التهيئة
-   ═══════════════════════════════════════════════════════════════ */
 try {
   loadCustomFertilizers();
   renderPlants();
@@ -822,7 +1067,6 @@ try {
   s2.className = "status-err";
 }
 
-// Service Worker للتشغيل بدون إنترنت
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(function(e) { console.log('SW:', e); });
 }
