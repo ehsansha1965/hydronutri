@@ -1,4 +1,4 @@
-var CACHE = 'hydronutri-v4';
+var CACHE = 'hydronutri-v3';
 var FILES = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', function(e) {
